@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hi Libi — Tablero Circular</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #131b24;
+      --card-2: #0f161e;
+      --accent: #00f2ff;
+      --warn: #ffb703;
+      --danger: #ff3b30;
+      --ok: #22c55e;
+      --text: #eef4f8;
+      --muted: #8b9bb0;
+      --border: #223040;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at top, #14202e, var(--bg) 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 800; font-size: 1.3rem; color: var(--accent); letter-spacing: 1px; }
+    .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+    .pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.demo { border-color: rgba(255, 183, 3, 0.45); color: #fcd34d; }
+    .pill.live { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .cluster {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+      align-items: stretch;
+      flex: 1;
+    }
+    .gauge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .gauge svg {
+      width: 100%;
+      max-width: 175px;
+      height: auto;
+      overflow: visible;
+    }
+    .track { fill: none; stroke: #1e2c3d; stroke-width: 12; stroke-linecap: round; }
+    .arc {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.25s ease, stroke 0.25s ease;
+    }
+    .needle { stroke: #ffffff; stroke-width: 3; stroke-linecap: round; transition: transform 0.25s ease; }
+    .center-dot { fill: var(--accent); }
+    .val { font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+    .alert-box {
+      background: var(--card);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.96rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .heard { font-size: 0.82rem; color: var(--muted); }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      min-width: 120px;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      background: var(--accent);
+      color: #061015;
+    }
+    button.secondary { background: #1f2d3d; color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.voice-on { background: var(--ok); color: #051109; }
+    button.listening { background: var(--warn); color: #111827; }
+    details.drawer {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    details.drawer summary { cursor: pointer; font-weight: 700; color: var(--text); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .log-list { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+    .log-item { padding: 6px 9px; border-radius: 8px; background: rgba(255,255,255,0.03); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">HI LIBI</div>
+    <div class="meta">
+      <span id="modePill" class="pill demo">Simulación OBD-II</span>
+      <span id="weatherStatus" class="pill">Clima: --</span>
+      <span id="timerPill" class="pill" style="display:none;"></span>
+    </div>
+  </header>
+
+  <main class="cluster" id="cluster"></main>
+
+  <div class="alert-box" id="libiBox">
+    <div id="libiMsg"><strong>Hi Libi:</strong> Todo tranquilo por acá, pá. Motor regulando.</div>
+    <div class="heard" id="heardLine">Listo para escuchar.</div>
+  </div>
+
+  <div class="controls">
+    <button class="voice-on" id="talkBtn">Hablar con Hi Libi</button>
+    <button class="secondary" id="repeatBtn">Repetir</button>
+    <button class="danger" id="stopVoiceBtn">Callar</button>
+    <button id="toggleSim">Pausar sim</button>
+    <button class="secondary" id="accelBtn">Acelerar</button>
+    <button class="danger" id="heatBtn">Probar calor</button>
+  </div>
+
+  <details class="drawer">
+    <summary>Atajos rápidos, recordatorio y memoria</summary>
+    <div class="chips">
+      <button type="button" class="chip" data-cmd="cómo estás">¿Cómo estás?</button>
+      <button type="button" class="chip" data-cmd="qué clima hace">Clima</button>
+      <button type="button" class="chip" data-cmd="qué hora es">Hora</button>
+      <button type="button" class="chip" data-cmd="contame un chiste">Chiste</button>
+      <button type="button" class="chip" data-cmd="poné un cronómetro de 15 segundos">Cronómetro 15s</button>
+      <button type="button" class="chip" data-cmd="qué recordatorio tengo">Recordatorio</button>
+    </div>
+    <div class="log-list" id="logList"></div>
+  </details>
+
+  <script>
+    const STORAGE_KEY = "hi_libi_v2_memory";
+
+    // Base lista para enchufar un puente OBD-II real más adelante
+    const obdBridge = {
+      mode: "demo", // "demo" | "live"
+      update(payload) {
+        if (!payload) return;
+        if (typeof payload.speed === "number") state.speed = payload.speed;
+        if (typeof payload.rpm === "number") state.rpm = payload.rpm;
+        if (typeof payload.temp === "number") state.temp = payload.temp;
+        if (typeof payload.fuel === "number") state.fuel = payload.fuel;
+        render();
+      }
+    };
+
+    const gaugesConfig = [
+      { id: "speed", label: "Velocidad", unit: "km/h", min: 0, max: 220, value: 0 },
+      { id: "rpm", label: "Revoluciones", unit: "RPM", min: 0, max: 7000, value: 800 },
+      { id: "temp", label: "Temp. Motor", unit: "°C", min: 50, max: 130, value: 82 },
+      { id: "fuel", label: "Nafta", unit: "%", min: 0, max: 100, value: 65 }
+    ];
+
+    const ARC_LEN = 220;
+    const cluster = document.getElementById("cluster");
+    const libiBox = document.getElementById("libiBox");
+    const msgEl = document.getElementById("libiMsg");
+    const heardEl = document.getElementById("heardLine");
+    const talkBtn = document.getElementById("talkBtn");
+    const repeatBtn = document.getElementById("repeatBtn");
+    const stopVoiceBtn = document.getElementById("stopVoiceBtn");
+    const weatherStatus = document.getElementById("weatherStatus");
+    const timerPill = document.getElementById("timerPill");
+    const modePill = document.getElementById("modePill");
+    const logList = document.getElementById("logList");
+    const refs = {};
+
+    gaugesConfig.forEach((g) => {
+      const card = document.createElement("section");
+      card.className = "gauge";
+      card.innerHTML = `
+        <svg viewBox="0 0 160 115" aria-label="${g.label}">
+          <path class="track" d="M 22 98 A 62 62 0 1 1 138 98" stroke-dasharray="${ARC_LEN}" />
+          <path class="arc" d="M 22 98 A 62 62 0 1 1 138 98" stroke-dasharray="${ARC_LEN}" stroke-dashoffset="${ARC_LEN}" />
+          <line class="needle" x1="80" y1="84" x2="80" y2="34" />
+          <circle class="center-dot" cx="80" cy="84" r="6" />
+        </svg>
+        <div class="val">0</div>
+        <div class="lbl">${g.label} (${g.unit})</div>
+      `;
+      cluster.appendChild(card);
+      refs[g.id] = {
+        arc: card.querySelector(".arc"),
+        needle: card.querySelector(".needle"),
+        val: card.querySelector(".val")
+      };
+    });
+
+    const memory = loadMemory();
+    const state = {
+      speed: 0,
+      rpm: 800,
+      temp: 82,
+      fuel: 65,
+      running: true,
+      reminder: memory.reminder || "",
+      logs: memory.logs || []
+    };
+
+    let lastReply = "Todo tranquilo por acá, pá. Motor regulando.";
+    let manualOverrideUntil = 0;
+    let countdownEnd = null;
+    let listening = false;
+    let speaking = false;
+    let unlocked = false;
+    let weatherCache = memory.weather || null;
+
+    const moods = [
+      "Todo joya por acá, pá. Sin ruidos raros ni testigos prendidos.",
+      "De diez, listo para meter ruta.",
+      "Tranquilo y atento, ¿qué necesitás?"
+    ];
+    const jokes = [
+      "¿Qué le dice un pistón a otro? Nos vemos en la próxima vuelta.",
+      "¿Por qué el tablero no se estresa? Porque siempre mantiene la aguja en su lugar."
+    ];
+
+    function loadMemory() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (_) { return {}; }
+    }
+    function saveMemory() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          reminder: state.reminder,
+          logs: state.logs.slice(0, 6),
+          weather: weatherCache
+        }));
+      } catch (_) {}
+    }
+    function pushLog(entry) {
+      state.logs = [entry, ...state.logs].slice(0, 6);
+      saveMemory();
+      renderLogs();
+    }
+    function renderLogs() {
+      logList.innerHTML = state.logs.length
+        ? state.logs.map(x => `<div class="log-item">${escapeHtml(x)}</div>`).join("")
+        : `<div class="log-item">Sin historial todavía.</div>`;
+    }
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function setGauge(id, value, min, max, color) {
+      const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
+      const r = refs[id];
+      r.val.textContent = Math.round(value);
+      r.arc.style.strokeDashoffset = ARC_LEN * (1 - ratio);
+      r.arc.style.stroke = color || "var(--accent)";
+      const angle = -125 + ratio * 250;
+      r.needle.style.transformOrigin = "80px 84px";
+      r.needle.style.transform = `rotate(${angle}deg)`;
+    }
+
+    function pickSpanishVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      return voices.find(v => /es-AR/i.test(v.lang)) || voices.find(v => /^es/i.test(v.lang)) || null;
+    }
+
+    function unlockAudio() {
+      if (unlocked || !("speechSynthesis" in window)) return;
+      unlocked = true;
+      const ping = new SpeechSynthesisUtterance("");
+      ping.volume = 0;
+      window.speechSynthesis.speak(ping);
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      speaking = false;
+      manualOverrideUntil = 0;
+      if (!listening) talkBtn.textContent = "Hablar con Hi Libi";
+    }
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      if (recognition && listening) {
+        try { recognition.abort(); } catch (_) {}
+        listening = false;
+        talkBtn.classList.remove("listening");
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voice = pickSpanishVoice();
+      if (voice) utter.voice = voice;
+      utter.lang = voice ? voice.lang : "es-AR";
+      utter.rate = 1.05;
+      utter.onstart = () => {
+        speaking = true;
+        talkBtn.textContent = "Libi hablando...";
+      };
+      utter.onend = utter.onerror = () => {
+        speaking = false;
+        if (!listening) talkBtn.textContent = "Hablar con Hi Libi";
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function setLibiReply(text, shouldSpeak = true, holdSeconds = 6, borderColor = "var(--accent)") {
+      lastReply = text;
+      manualOverrideUntil = Date.now() + holdSeconds * 1000;
+      libiBox.style.borderLeftColor = borderColor;
+      msgEl.innerHTML = "<strong>Hi Libi:</strong> " + escapeHtml(text);
+      pushLog("Libi: " + text);
+      if (shouldSpeak) speak(text);
+    }
+
+    function weatherCodeToText(code) {
+      if (code === 0) return "Despejado";
+      if ([1, 2, 3].includes(code)) return "Nublado";
+      if ([45, 48].includes(code)) return "Neblina";
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "Lluvia";
+      if ([95, 96, 99].includes(code)) return "Tormenta";
+      return "Variable";
+    }
+
+    function applyWeatherCache() {
+      if (!weatherCache) return;
+      weatherStatus.textContent = `Clima: ${weatherCache.temp}°C ${weatherCache.desc}`;
+    }
+
+    function checkWeather() {
+      if (weatherCache && Date.now() - weatherCache.at < 15 * 60 * 1000) {
+        applyWeatherCache();
+        setLibiReply(`Hace ${weatherCache.temp} grados y está ${weatherCache.desc.toLowerCase()}.`);
+        return;
+      }
+      if (!navigator.geolocation) {
+        setLibiReply("No puedo leer tu ubicación para el clima.");
+        return;
+      }
+      weatherStatus.textContent = "Clima: buscando...";
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const { latitude, longitude } = pos.coords;
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code`;
+            const res = await fetch(url);
+            const data = await res.json();
+            const temp = Math.round(data.current.temperature_2m);
+            const desc = weatherCodeToText(data.current.weather_code);
+            weatherCache = { temp, desc, at: Date.now() };
+            saveMemory();
+            applyWeatherCache();
+            setLibiReply(`Hace ${temp} grados y está ${desc.toLowerCase()}.`);
+          } catch (_) {
+            weatherStatus.textContent = "Clima: sin red";
+            setLibiReply("No pude consultar el clima ahora.");
+          }
+        },
+        () => {
+          weatherStatus.textContent = "Clima: sin permiso";
+          setLibiReply("Habilitá la ubicación en Chrome para ver el clima.");
+        }
+      );
+    }
+
+    function render() {
+      const live = obdBridge.mode === "live";
+      modePill.textContent = live ? "OBD-II en vivo" : "Simulación OBD-II";
+      modePill.className = "pill " + (live ? "live" : "demo");
+
+      const tempColor = state.temp >= 105 ? "var(--danger)" : state.temp >= 96 ? "var(--warn)" : "var(--accent)";
+      const fuelColor = state.fuel <= 15 ? "var(--warn)" : "var(--accent)";
+
+      setGauge("speed", state.speed, 0, 220, "var(--accent)");
+      setGauge("rpm", state.rpm, 0, 7000, state.rpm >= 5500 ? "var(--warn)" : "var(--accent)");
+      setGauge("temp", state.temp, 50, 130, tempColor);
+      setGauge("fuel", state.fuel, 0, 100, fuelColor);
+
+      if (Date.now() < manualOverrideUntil || speaking) return;
+
+      if (state.temp >= 105) {
+        libiBox.style.borderLeftColor = "var(--danger)";
+        msgEl.innerHTML = `<strong>Hi Libi:</strong> ¡Pá, ojo! Temperatura en ${Math.round(state.temp)} °C.`;
+      } else if (state.fuel <= 15) {
+        libiBox.style.borderLeftColor = "var(--warn)";
+        msgEl.innerHTML = "<strong>Hi Libi:</strong> Estamos en reserva, avisame si hay estación.";
+      } else {
+        libiBox.style.borderLeftColor = "var(--accent)";
+        msgEl.innerHTML = `<strong>Hi Libi:</strong> Todo tranquilo, a ${Math.round(state.speed)} km/h.`;
+      }
+    }
+
+    function answerQuestion(rawText) {
+      const q = rawText.toLowerCase().trim();
+      heardEl.textContent = `Dijiste: "${rawText}"`;
+      pushLog("Vos: " + rawText);
+
+      if (q.includes("cómo estás") || q.includes("como estas") || q.includes("te sentís") || q.includes("te sentis") || q.includes("todo bien")) {
+        setLibiReply(moods[Math.floor(Math.random() * moods.length)]);
+      } else if (q.includes("chiste")) {
+        setLibiReply(jokes[Math.floor(Math.random() * jokes.length)]);
+      } else if (q.includes("clima") || q.includes("llueve") || q.includes("tiempo") || q.includes("afuera")) {
+        checkWeather();
+      } else if (q.includes("hora")) {
+        const hora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+        setLibiReply(`Son las ${hora}.`);
+      } else if (q.includes("repet")) {
+        setLibiReply(lastReply);
+      } else if (q.includes("callate") || q.includes("silencio") || q.includes("cancelar")) {
+        stopSpeaking();
+        countdownEnd = null;
+        timerPill.style.display = "none";
+        render();
+      } else {
+        const timerMatch = q.match(/(?:cron[oó]metro|temporizador|cuenta).*?(\d+)\s*(seg|segundos|min|minutos)/);
+        if (timerMatch) {
+          const n = Number(timerMatch[1]);
+          const isMin = timerMatch[2].startsWith("min");
+          countdownEnd = Date.now() + (isMin ? n * 60 : n) * 1000;
+          setLibiReply(`Listo, ${n} ${isMin ? "minutos" : "segundos"}.`);
+          return;
+        }
+        const remMatch = q.match(/(?:recordame|recordar|anot[aá])\s+(.+)/);
+        if (remMatch) {
+          state.reminder = remMatch[1].trim();
+          saveMemory();
+          setLibiReply(`Anotado: ${state.reminder}.`);
+          return;
+        }
+        if (q.includes("recordatorio")) {
+          setLibiReply(state.reminder ? `Tenés anotado: ${state.reminder}.` : "No tenés recordatorios.");
+        } else if (q.includes("temperatura") || q.includes("calor") || q.includes("motor")) {
+          setLibiReply(`El motor está a ${Math.round(state.temp)} grados.`, true, 6, state.temp >= 105 ? "var(--danger)" : "var(--accent)");
+        } else if (q.includes("revoluciones") || q.includes("vueltas") || q.includes("rpm")) {
+          setLibiReply(`Estamos en ${Math.round(state.rpm)} revoluciones.`);
+        } else if (q.includes("velocidad") || q.includes("cuánto") || q.includes("cuanto")) {
+          setLibiReply(`Vamos a ${Math.round(state.speed)} kilómetros por hora.`);
+        } else if (q.includes("nafta") || q.includes("tanque")) {
+          setLibiReply(`Tenemos ${Math.round(state.fuel)} por ciento de nafta.`);
+        } else if (q.includes("hola") || q.includes("libi")) {
+          setLibiReply("Hola, pá. ¿Qué necesitás?");
+        } else {
+          setLibiReply("No te entendí bien. Probá con clima, hora, chiste, recordame o motor.");
+        }
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = "es-AR";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        listening = true;
+        talkBtn.classList.add("listening");
+        talkBtn.textContent = "Escuchando...";
+        heardEl.textContent = "Hablando al micrófono...";
+      };
+      recognition.onresult = (e) => {
+        listening = false;
+        talkBtn.classList.remove("listening");
+        answerQuestion(e.results[0][0].transcript.trim());
+      };
+      recognition.onerror = (e) => {
+        listening = false;
+        talkBtn.classList.remove("listening");
+        talkBtn.textContent = "Hablar con Hi Libi";
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+          setLibiReply("Habilitá el permiso del micrófono en Chrome.", false);
+        } else if (e.error !== "no-speech") {
+          setLibiReply("No te escuché bien, ¿repetís?", false);
+        }
+      };
+      recognition.onend = () => {
+        listening = false;
+        talkBtn.classList.remove("listening");
+        if (!speaking) talkBtn.textContent = "Hablar con Hi Libi";
+      };
+    }
+
+    talkBtn.onclick = () => {
+      unlockAudio();
+      if (!recognition) {
+        setLibiReply("Abrí index.html en Chrome por HTTPS para usar voz.", false);
+        return;
+      }
+      if (listening) {
+        try { recognition.abort(); } catch (_) {}
+        listening = false;
+        talkBtn.classList.remove("listening");
+        talkBtn.textContent = "Hablar con Hi Libi";
+        return;
+      }
+      stopSpeaking();
+      try { recognition.start(); } catch (_) {}
+    };
+
+    repeatBtn.onclick = () => { unlockAudio(); setLibiReply(lastReply, true); };
+    stopVoiceBtn.onclick = () => { stopSpeaking(); render(); };
+
+    document.querySelectorAll(".chip[data-cmd]").forEach(btn => {
+      btn.onclick = () => { unlockAudio(); answerQuestion(btn.dataset.cmd); };
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    setInterval(() => {
+      if (countdownEnd) {
+        const left = Math.max(0, Math.ceil((countdownEnd - Date.now()) / 1000));
+        timerPill.style.display = "inline-block";
+        timerPill.textContent = `⏱ ${left}s`;
+        if (left === 0) {
+          countdownEnd = null;
+          timerPill.style.display = "none";
+          setLibiReply("¡Tiempo cumplido, pá!");
+        }
+      }
+      if (!state.running || obdBridge.mode !== "demo") return;
+      state.speed = Math.max(0, Math.min(180, state.speed + (Math.random() * 8 - 3.5)));
+      state.rpm = Math.max(750, Math.min(6200, 800 + state.speed * 28 + (Math.random() * 350 - 175)));
+      state.temp = Math.max(75, Math.min(118, state.temp + (state.rpm > 3500 ? 0.5 : -0.25) + (Math.random() * 0.4 - 0.2)));
+      state.fuel = Math.max(0, state.fuel - (state.speed > 10 ? 0.04 : 0.005));
+      render();
+    }, 600);
+
+    document.getElementById("toggleSim").onclick = (e) => {
+      state.running = !state.running;
+      e.target.textContent = state.running ? "Pausar sim" : "Reanudar sim";
+    };
+    document.getElementById("accelBtn").onclick = () => {
+      state.speed = Math.min(180, state.speed + 25);
+      state.rpm = Math.min(6500, state.rpm + 1200);
+      render();
+    };
+    document.getElementById("heatBtn").onclick = () => {
+      state.temp = 109;
+      render();
+      setLibiReply("¡Pá, ojo! Subió a 109 grados.", true, 7, "var(--danger)");
+    };
+
+    applyWeatherCache();
+    renderLogs();
+    render();
+  </script>
+</body>
+</html>
+
