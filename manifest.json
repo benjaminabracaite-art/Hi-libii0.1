@@ -1,0 +1,8 @@
+{
+  "name": "Hi Libi",
+  "short_name": "Hi Libi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#00f2ff"
+}
